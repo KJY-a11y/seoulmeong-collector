@@ -34,7 +34,7 @@ jobs:
         run: |
           set +e
 
-          timeout --signal=INT --kill-after=10s 5m \
+          timeout --foreground --signal=TERM --kill-after=15s 5m \
             node seoul-topis-collector.mjs \
             | tee "$RUNNER_TEMP/collector.log"
 
