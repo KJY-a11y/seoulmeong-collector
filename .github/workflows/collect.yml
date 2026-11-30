@@ -1,0 +1,54 @@
+
+name: Seoulmeong TOPIS Collector
+
+on:
+  schedule:
+    - cron: '12,42 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seoulmeong-topis-collector
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Download collector
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Collect TOPIS traffic data
+        env:
+          SEOUL_API_KEY: ${{ secrets.SEOUL_API_KEY }}
+          TOPIS_COLLECTOR_TOKEN: ${{ secrets.TOPIS_COLLECTOR_TOKEN }}
+        run: |
+          set +e
+
+          timeout --signal=INT --kill-after=10s 5m \
+            node seoul-topis-collector.mjs \
+            | tee "$RUNNER_TEMP/collector.log"
+
+          result=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$result" -ne 124 ] && [ "$result" -ne 0 ]; then
+            exit "$result"
+          fi
+
+          grep -Fq "서울멍 수집기 연결 확인" \
+            "$RUNNER_TEMP/collector.log"
+
+          grep -Eq "최신 교통량 [1-9][0-9]*/" \
+            "$RUNNER_TEMP/collector.log"
+
+          echo "Collection window completed."
